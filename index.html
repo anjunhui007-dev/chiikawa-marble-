@@ -43,9 +43,16 @@ const names=["출발","타이베이","홍콩","황금열쇠","마닐라","싱가
 const special={0:"start",3:"event",8:"island",11:"event",16:"festival",19:"event",24:"travel",27:"event"},tour=[6,14,22,30];
 const levels=["토지","별장","빌딩","호텔","랜드마크"], icons=["","⌂","▥","▤","★"],mult=[1,2,4,8,15];
 let S,epoch=0,choice=null,cardContext=null;
-const CARDS={shield:{name:"통행료 면제권",icon:"🛡",desc:"상대 도시 통행료 전액 면제"},discount:{name:"통행료 반값권",icon:"🎟",desc:"통행료 50% 할인"},escape:{name:"무인도 탈출권",icon:"🗝",desc:"무인도 대기 없이 탈출"}};
+const CARDS={
+angel:{name:"천사",icon:"👼",desc:"통행료 전액 면제 또는 공격 방어"},
+shield:{name:"방패",icon:"🛡",desc:"공격 카드 1회 방어"},
+discount:{name:"할인쿠폰",icon:"🎟",desc:"통행료 50% 할인"},
+escape:{name:"무인도 탈출권",icon:"🗝",desc:"대기 없이 탈출"},
+takeover:{name:"인수할인권",icon:"🤝",desc:"인수 비용 50% 할인"},
+build:{name:"건설할인권",icon:"🏗",desc:"한 번의 건설 비용 50% 할인"}
+};
 const countCard=(p,k)=>p.cards[k]||0;
-function renderInventory(){let box=$("inventory"),p=S.players[0];box.replaceChildren();let keys=Object.keys(CARDS).filter(k=>countCard(p,k));if(!keys.length){let e=document.createElement("p");e.className="hint";e.textContent="보관한 카드 없음";box.append(e)}for(let k of keys){let c=CARDS[k],b=document.createElement("button"),title=document.createElement("b"),desc=document.createElement("small");b.className="cardItem";title.textContent=c.icon+" "+c.name+" ×"+countCard(p,k);desc.textContent=c.desc;b.append(title,desc);b.disabled=!(cardContext&&current().id===0&&cardContext.keys.includes(k)&&!S.over);b.onclick=()=>{if(!b.disabled&&cardContext)cardContext.use(k)};box.append(b)}let hint=document.createElement("p");hint.className="hint";hint.textContent="사용 가능한 상황에서 활성화됩니다.";box.append(hint)}
+function renderInventory(){let box=$("inventory"),p=S.players[0];box.replaceChildren();let keys=Object.keys(CARDS).filter(k=>countCard(p,k));if(!keys.length){let e=document.createElement("p");e.className="hint";e.textContent="보관한 카드 없음";box.append(e)}for(let k of keys){let c=CARDS[k],b=document.createElement("button"),title=document.createElement("b"),desc=document.createElement("small");b.className="cardItem";title.textContent=c.icon+" "+c.name+" ×"+countCard(p,k);desc.textContent=c.desc;b.append(title,desc);b.disabled=!(cardContext&&current().id===0&&cardContext.keys.includes(k)&&!S.over);b.onclick=()=>{if(!b.disabled&&cardContext)cardContext.use(k)};box.append(b)}let hint=document.createElement("p");hint.className="hint";hint.textContent="최대 2장 · "+Object.values(p.cards).reduce((a,b)=>a+b,0)+"/2장 보관 중";box.append(hint)}
 function reveal(msg){$("cardReveal").hidden=false;$("cardReveal").textContent=msg}
 function hideReveal(){$("cardReveal").hidden=true;$("cardReveal").textContent=""}
 function consume(p,k){if(!countCard(p,k))return false;p.cards[k]--;log(p.name+" · "+CARDS[k].name+" 사용");return true}
@@ -55,21 +62,21 @@ const money=n=>n.toLocaleString("ko-KR")+"만";
 // Individual city economy, in 10,000 marbles: land, four construction costs, five base rents.
 const ECONOMY={"1":[20,15,30,50,85,6,15,38,85,160],"2":[28,20,38,60,95,8,22,50,110,205],"4":[35,25,42,75,115,10,28,65,135,250],"5":[48,32,58,90,135,14,38,88,175,320],"6":[65,0,0,0,0,45,0,0,0,0],"7":[42,28,50,82,125,12,34,76,155,285],"9":[53,37,65,100,155,16,46,105,210,375],"10":[78,55,105,165,245,23,68,155,315,570],"12":[58,42,72,115,175,18,52,120,240,420],"13":[72,52,95,145,215,21,62,140,285,510],"14":[95,0,0,0,0,75,0,0,0,0],"15":[110,75,145,225,325,30,90,205,415,760],"17":[118,80,155,245,350,33,98,225,450,810],"18":[86,62,115,175,260,25,74,170,340,610],"20":[82,58,110,170,250,24,71,162,330,595],"21":[90,65,125,185,275,26,79,180,365,650],"22":[130,0,0,0,0,110,0,0,0,0],"23":[102,70,135,205,300,29,85,195,395,710],"25":[135,92,185,310,450,36,115,265,530,940],"26":[98,68,130,195,290,28,82,190,380,685],"28":[115,78,150,235,340,32,94,215,435,790],"29":[142,96,190,330,475,39,120,280,560,980],"30":[105,0,0,0,0,90,0,0,0,0],"31":[150,100,200,350,500,42,125,300,600,1000]};
 const RULES={startingCash:1000,salary:150,travelFee:30,festivalFee:50,takeoverMultiplier:2,festivalMultiplier:3};
-const tiles=names.map((name,i)=>{let j=i%8,e=ECONOMY[i]||Array(10).fill(0);return {i,name,type:special[i]||(tour.includes(i)?"tour":"city"),group:Math.floor(i/8)*2+(j>=5?1:0),price:e[0],build:e.slice(1,5),rents:e.slice(5,10),owner:-1,level:0,festival:false}});
+const tiles=names.map((name,i)=>{let j=i%8,e=ECONOMY[i]||Array(10).fill(0);return {i,name,type:special[i]||(tour.includes(i)?"tour":"city"),group:Math.floor(i/8)*2+(j>=5?1:0),price:e[0],build:e.slice(1,5),rents:e.slice(5,10),owner:-1,level:0,festival:false,rentEffect:1}});
 const own=p=>tiles.filter(t=>t.owner===p.id), current=()=>S.players[S.turn], purch=t=>t.type==="city"||t.type==="tour";
 const buildCost=(t,l)=>t.build[l-1]||0;
 const invested=t=>t.price+Array.from({length:t.level},(_,i)=>buildCost(t,i+1)).reduce((a,b)=>a+b,0);
 const groupTiles=t=>tiles.filter(x=>x.type==="city"&&x.group===t.group);
 const monopoly=t=>t.type==="city"&&t.owner>=0&&groupTiles(t).every(x=>x.owner===t.owner);
-const rent=t=>Math.round(t.rents[t.level]*(monopoly(t)?2:1)*(t.festival?RULES.festivalMultiplier:1));
+const rent=t=>Math.round(t.rents[t.level]*(monopoly(t)?2:1)*(t.festival?RULES.festivalMultiplier:1)*t.rentEffect);
 // First lap: land only. After first lap: build up to hotel in one visit. Landmark requires revisiting an already completed hotel.
 const maxLevel=(p,t,allowLandmark=true)=>t.type==="tour"||p.laps===0?0:(allowLandmark&&t.level===3?4:3);
 function log(msg){$("eventLine").textContent=msg}
 const pace=ms=>Math.round(ms*Number($("speed").value));
-function showInfo(t){$("infoTitle").textContent=t.name;let body=$("infoBody");if(!purch(t)){body.textContent=({start:"출발 보너스 및 보유 도시 건설",event:"황금열쇠 무작위 효과",island:"2턴 대기",festival:"올림픽 개최",travel:"도시 이동"})[t.type]||""}else{let owner=t.owner<0?"미소유":S.players[t.owner].name;body.innerHTML="<p>소유자: <b>"+owner+"</b> · "+(t.owner<0?"미매입":levels[t.level])+"</p><p>현재 통행료: <b>"+money(rent(t))+"</b></p><table><thead><tr><th>단계</th><th>비용</th><th>기본 통행료</th></tr></thead><tbody>"+(t.type==="tour"?[0]:[0,1,2,3,4]).map(i=>"<tr><td>"+levels[i]+"</td><td>"+money(i?t.build[i-1]:t.price)+"</td><td>"+money(t.rents[i])+"</td></tr>").join("")+"</tbody></table>"}$("infoModal").classList.add("open")}
+function showInfo(t){$("infoTitle").textContent=t.name;let body=$("infoBody");if(!purch(t)){body.textContent=({start:"출발 보너스 및 보유 도시 건설",event:"황금열쇠 36종 · 행운, 불운, 이동, 공격, 보관형 카드",island:"2턴 대기",festival:"올림픽 개최",travel:"도시 이동"})[t.type]||""}else{let owner=t.owner<0?"미소유":S.players[t.owner].name;body.innerHTML="<p>소유자: <b>"+owner+"</b> · "+(t.owner<0?"미매입":levels[t.level])+"</p><p>현재 통행료: <b>"+money(rent(t))+"</b></p><table><thead><tr><th>단계</th><th>비용</th><th>기본 통행료</th></tr></thead><tbody>"+(t.type==="tour"?[0]:[0,1,2,3,4]).map(i=>"<tr><td>"+levels[i]+"</td><td>"+money(i?t.build[i-1]:t.price)+"</td><td>"+money(t.rents[i])+"</td></tr>").join("")+"</tbody></table>"}$("infoModal").classList.add("open")}
 $("closeInfo").onclick=()=>$("infoModal").classList.remove("open");
 function pos(i){let s=Math.floor(i/8),j=i%8;return s===0?[9,9-j]:s===1?[9-j,1]:s===2?[1,1+j]:[1+j,9]}
-function draw(){document.querySelectorAll(".tile").forEach(x=>x.remove());for(let t of tiles){let d=document.createElement("div"),[r,c]=pos(t.i);d.className="tile "+(t.i%8===0?"corner ":purch(t)?"":"event ")+(choice&&choice.ids.includes(t.i)?"pick":"");d.style.gridRow=r;d.style.gridColumn=c;if(purch(t)){d.style.setProperty("--group",t.type==="tour"?"#d3ab55":groups[t.group]);d.innerHTML='<div class="strip"></div><b>'+t.name+'</b><div class="build">'+(t.owner>=0?icons[t.level]||"•":"")+'</div><span class="price">'+money(t.owner>=0?rent(t):t.price)+'</span>';if(t.owner>=0){d.style.borderColor=colors[t.owner];d.style.setProperty("--owner",colors[t.owner]);let tag=document.createElement("div");tag.className="ownerTag";tag.textContent=S.players[t.owner].name;d.append(tag)}}else d.innerHTML="<b>"+t.name+"</b><div class='build'>"+({start:"↻",event:"?",island:"⌛",festival:"✦",travel:"✈"}[t.type])+"</div>";
+function draw(){document.querySelectorAll(".tile").forEach(x=>x.remove());for(let t of tiles){let d=document.createElement("div"),[r,c]=pos(t.i);d.className="tile "+(t.i%8===0?"corner ":purch(t)?"":"event ")+(choice&&choice.ids.includes(t.i)?"pick":"");d.style.gridRow=r;d.style.gridColumn=c;if(purch(t)){d.style.setProperty("--group",t.type==="tour"?"#d3ab55":groups[t.group]);d.innerHTML='<div class="strip"></div><b>'+t.name+'</b><div class="build">'+(t.owner>=0?icons[t.level]||"•":"")+'</div><span class="price">'+money(t.owner>=0?rent(t):t.price)+'</span>';if(t.owner>=0){d.style.borderColor=colors[t.owner];d.style.setProperty("--owner",colors[t.owner]);let tag=document.createElement("div");tag.className="ownerTag";tag.textContent=S.players[t.owner].name+(t.rentEffect===0?" · 정전":t.rentEffect===.5?" · 폭우":"");d.append(tag)}}else d.innerHTML="<b>"+t.name+"</b><div class='build'>"+({start:"↻",event:"?",island:"⌛",festival:"✦",travel:"✈"}[t.type])+"</div>";
 let ts=document.createElement("div");ts.className="tokens";S.players.filter(p=>!p.dead&&p.pos===t.i).forEach(p=>{let m=document.createElement("span");m.className="token"+(p.id===S.turn?" activeToken":"");m.style.background=colors[p.id];m.textContent=p.id===0?"나":p.id;m.title=p.name;if(p.id===S.turn)d.classList.add("occupiedActive");ts.append(m)});d.append(ts);d.onclick=()=>{if(choice&&choice.ids.includes(t.i)){let f=choice.fn;choice=null;f(t);return} showInfo(t)};$("board").append(d)}
 $("players").innerHTML=S.players.map(p=>'<div class="player '+(p.id===S.turn?"active ":"")+(p.dead?"dead":"")+'"><strong><span class="dot" style="background:'+colors[p.id]+'"></span>'+p.name+'</strong><span class="cash">'+money(p.cash)+'</span><span class="sub">'+(p.dead?"파산":own(p).length+"개 도시 · "+p.laps+"바퀴")+'</span><span class="sub">'+(p.island?"무인도 "+p.island+"턴":names[p.pos])+'</span></div>').join("");$("turnLabel").textContent=S.over?"게임 종료":current().name+"의 차례";$("round").textContent=S.round+" 라운드";renderInventory();}
 function actions(items=[]){$("actions").replaceChildren(...items.map(([label,fn,primary])=>{let b=document.createElement("button");b.textContent=label;if(primary)b.className="primary";b.onclick=()=>{actions();fn()};return b}))}
@@ -78,8 +85,8 @@ const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
 const dicePips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 function die(id,n){let d=$(id);d.classList.toggle("one",n===1);d.innerHTML=Array.from({length:9},(_,i)=>dicePips[n].includes(i)?'<span class="pip"></span>':'<span></span>').join("")}
 function rollNum(){return 1+Math.floor(Math.random()*6)}
-function sell(p,t){let value=Math.floor(invested(t)*.5);p.cash+=value;t.owner=-1;t.level=0;t.festival=false;log(p.name+" · "+t.name+" 매각 "+money(value))}
-function pay(p,amt,to){while(p.cash<amt&&own(p).length){let t=own(p).sort((a,b)=>invested(b)-invested(a))[0];sell(p,t)}let paid=Math.min(p.cash,amt);p.cash-=paid;if(to)to.cash+=paid;if(paid<amt){p.dead=true;own(p).forEach(t=>{t.owner=-1;t.level=0;t.festival=false});log(p.name+" 파산!")}return !p.dead}
+function sell(p,t){let value=Math.floor(invested(t)*.5);p.cash+=value;t.owner=-1;t.level=0;t.festival=false;t.rentEffect=1;log(p.name+" · "+t.name+" 매각 "+money(value))}
+function pay(p,amt,to){while(p.cash<amt&&own(p).length){let t=own(p).sort((a,b)=>invested(b)-invested(a))[0];sell(p,t)}let paid=Math.min(p.cash,amt);p.cash-=paid;if(to)to.cash+=paid;if(paid<amt){p.dead=true;own(p).forEach(t=>{t.owner=-1;t.level=0;t.festival=false;t.rentEffect=1});log(p.name+" 파산!")}return !p.dead}
 function winner(){let alive=S.players.filter(p=>!p.dead);if(alive.length===1)return [alive[0],"파산 승리"];if(!S.monopoly)return null;for(let p of alive){let prop=own(p);if(tour.every(i=>tiles[i].owner===p.id))return [p,"관광지 독점"];if([0,1,2,3].some(s=>tiles.filter(t=>purch(t)&&Math.floor(t.i/8)===s).every(t=>t.owner===p.id)))return [p,"라인 독점"];if(groups.filter((_,g)=>{let ts=tiles.filter(t=>t.type==="city"&&t.group===g);return ts.length&&ts.every(t=>t.owner===p.id)}).length>=3)return [p,"트리플 독점"]}return null}
 function checkWin(){let w=winner();if(!w)return false;S.over=true;choice=null;cardContext=null;say(w[0].name+" 승리! · "+w[1]);log(w[0].name+" "+w[1]);draw();actions([["새 게임",()=>$("setup").classList.add("open"),true]]);return true}
 function next(extra=false){choice=null;if(checkWin())return;if(extra&&!current().dead){log(current().name+" 더블! 한 번 더");turn();return}S.doubles=0;do{S.turn=(S.turn+1)%S.players.length;if(S.turn===0)S.round++}while(current().dead);turn()}
@@ -88,15 +95,117 @@ function readyRoll(p){say(p.ai?"AI 주사위 준비":"주사위를 굴려 주세
 async function roll(){if(S.over)return;actions();let token=epoch,p=current();$("dice").classList.add("rolling");for(let i=0;i<8;i++){die("d1",rollNum());die("d2",rollNum());await wait(p.ai?pace(100):65);if(token!==epoch)return}let a=rollNum(),b=rollNum();die("d1",a);die("d2",b);$("dice").classList.remove("rolling");S.doubles=a===b?S.doubles+1:0;log(p.name+" 주사위 "+a+" + "+b);if(S.doubles>=3){p.pos=8;p.island=2;log("더블 3회 · 무인도");draw();finish(false);return}say("이동 중 · "+(a+b)+"칸");await wait(p.ai?pace(600):250);if(token!==epoch)return;for(let i=0;i<a+b;i++){p.pos=(p.pos+1)%32;if(p.pos===0){p.cash+=RULES.salary;p.laps++;log(p.name+" 출발 보너스 +"+money(RULES.salary))}draw();await wait(p.ai?pace(180):115);if(token!==epoch)return}say(names[p.pos]+" 도착");await wait(p.ai?pace(750):250);if(token!==epoch)return;land(p,a===b)}
 function finish(extra){choice=null;cardContext=null;actions();draw();let token=epoch;setTimeout(()=>{if(token===epoch)next(extra)},current().ai?pace(1300):650)}
 function prompt(p,text,opts,extra){say(text);draw();if(p.ai){let token=epoch;setTimeout(()=>{if(token!==epoch)return;let opt=opts.find(o=>o[3])||opts[opts.length-1];say(p.name+" · "+opt[0]);log(p.name+" · "+opt[0]);setTimeout(()=>{if(token===epoch)opt[1]()},pace(800))},pace(1050))}else{actions();$("choiceTitle").textContent=text;$("choiceSummary").textContent="보유 현금 "+money(p.cash);let box=$("choiceActions");box.replaceChildren(...opts.map(o=>{let b=document.createElement("button");b.textContent=o[0];if(o[2])b.className="primary";b.onclick=()=>{$("choiceModal").classList.remove("open");box.replaceChildren();o[1]()};return b}));$("choiceModal").classList.add("open")}}
-function improve(p,t,extra,allowLandmark=true){let cap=maxLevel(p,t,allowLandmark);if(t.level>=cap){finish(extra);return}let opts=[];let sum=0;for(let l=t.level+1;l<=cap;l++){sum+=buildCost(t,l);if(sum>p.cash)break;let cost=sum,level=l;opts.push([levels[l]+" 건설 · "+money(cost),()=>{p.cash-=cost;t.level=level;log(p.name+" "+t.name+" "+levels[level]+" 완성");finish(extra)},true,false])}let aiChoice=opts.filter(o=>{let cost=Number(o[0].match(/([\d,]+)만/)[1].replaceAll(",",""));return p.cash-cost>=150}).at(-1);if(aiChoice)aiChoice[3]=true;opts.push(["건설하지 않기",()=>finish(extra),false,false]);prompt(p,t.name+" · 건설 선택",opts,extra)}
+function improve(p,t,extra,allowLandmark=true){
+let cap=maxLevel(p,t,allowLandmark);if(t.level>=cap){finish(extra);return}
+let opts=[],sum=0,best=null,bestLevel=-1;
+for(let l=t.level+1;l<=cap;l++){sum+=buildCost(t,l);let level=l,full=sum;
+for(let use of [false,true]){if(use&&!countCard(p,"build"))continue;let cost=use?Math.ceil(full/2):full;if(cost>p.cash)continue;
+let opt=[levels[level]+" 건설 · "+money(cost)+(use?" (할인권)":""),()=>{if(use)consume(p,"build");p.cash-=cost;t.level=level;log(p.name+" "+t.name+" "+levels[level]+" 완성");finish(extra)},true,false];opts.push(opt);
+if(p.cash-cost>=150&&(level>bestLevel||(level===bestLevel&&use))){best=opt;bestLevel=level}}
+}
+if(best)best[3]=true;opts.push(["건설하지 않기",()=>finish(extra),false,false]);prompt(p,t.name+" · 건설 선택",opts,extra)
+}
 function acquire(p,t,extra){p.cash-=t.price;t.owner=p.id;t.level=0;log(p.name+" "+t.name+" 매입 "+money(t.price));improve(p,t,extra)}
-function land(p,extra){let t=tiles[p.pos];say(t.name+" 도착");if(purch(t)){if(t.owner===-1){if(p.cash<t.price){finish(extra);return}prompt(p,t.name+" 매입?",[["매입 · "+money(t.price),()=>acquire(p,t,extra),true,p.cash-t.price>=100],["지나가기",()=>finish(extra),false,false]],extra)}else if(t.owner===p.id)improve(p,t,extra);else{let owner=S.players[t.owner],fee=rent(t);offerCards(p,["shield","discount"],t.name+" 통행료 "+money(fee),k=>{let charge=fee;if(k&&consume(p,k))charge=k==="shield"?0:Math.ceil(fee/2);let alive=pay(p,charge,owner);log(p.name+" → "+owner.name+" 통행료 "+money(charge)+(k?" · "+CARDS[k].name:""));say(t.name+" 통행료 "+money(charge));draw();let token=epoch;setTimeout(()=>{if(token!==epoch)return;if(!alive){finish(false);return}let cost=Math.ceil(invested(t)*RULES.takeoverMultiplier);if(t.level<4&&p.cash>=cost){prompt(p,t.name+" 인수 가능",[["인수 · "+money(cost),()=>{p.cash-=cost;owner.cash+=cost;t.owner=p.id;t.festival=false;log(p.name+" "+t.name+" 인수");improve(p,t,extra,false)},true,p.cash-cost>=200&&t.type==="city"&&groupTiles(t).some(x=>x.owner===p.id)],["인수 안 함",()=>finish(extra),false,false]],extra)}else finish(extra)},p.ai?pace(1100):700)},"그대로 지불 · "+money(fee))}return}
-if(t.type==="event"){let deck=[{name:"보너스",cash:80},{name:"보험금",cash:120},{name:"수리비",cash:-50},{name:"세금",cash:-100},{name:"여행 상품",cash:40},{name:"장학금",cash:150},{name:"도시 유지비",cash:-75},{key:"shield"},{key:"discount"},{key:"escape"}];let e=deck[Math.floor(Math.random()*deck.length)],msg;if(e.key){p.cards[e.key]=countCard(p,e.key)+1;msg=CARDS[e.key].icon+" "+CARDS[e.key].name+" 획득 · 보관형"}else{if(e.cash>0)p.cash+=e.cash;else pay(p,-e.cash);msg=e.name+" · "+(e.cash>0?"+":"-")+money(Math.abs(e.cash))}say(p.name+" 황금열쇠 뽑기");reveal(msg);log(p.name+" · "+msg);draw();if(p.ai){let token=epoch;setTimeout(()=>{if(token===epoch){hideReveal();finish(extra&&!p.dead)}},pace(1900))}else actions([["황금열쇠 확인",()=>{hideReveal();finish(extra&&!p.dead)},true]])}
+function takeoverOffer(p,t,owner,extra){
+if(t.level===4){finish(extra);return}
+let full=Math.ceil(invested(t)*RULES.takeoverMultiplier),opts=[];
+for(let use of [false,true]){if(use&&!countCard(p,"takeover"))continue;let cost=use?Math.ceil(full/2):full;if(cost>p.cash)continue;
+opts.push(["인수 · "+money(cost)+(use?" (할인권)":""),()=>{if(use)consume(p,"takeover");p.cash-=cost;owner.cash+=cost;t.owner=p.id;t.festival=false;t.rentEffect=1;log(p.name+" "+t.name+" 인수");improve(p,t,extra,false)},true,false])}
+if(!opts.length){finish(extra);return}
+let best=opts.at(-1);let bestCost=Number(best[0].match(/([\\d,]+)만/)[1].replaceAll(",",""));best[3]=p.cash-bestCost>=200&&t.type==="city"&&groupTiles(t).some(x=>x.owner===p.id);
+opts.push(["인수 안 함",()=>finish(extra),false,false]);prompt(p,t.name+" 인수 가능",opts,extra)
+}
+function land(p,extra){
+let t=tiles[p.pos];say(t.name+" 도착");
+if(purch(t)){if(t.owner===-1){if(p.cash<t.price){finish(extra);return}prompt(p,t.name+" 매입?",[["매입 · "+money(t.price),()=>acquire(p,t,extra),true,p.cash-t.price>=100],["지나가기",()=>finish(extra),false,false]],extra)}
+else if(t.owner===p.id)improve(p,t,extra);
+else{let owner=S.players[t.owner],fee=rent(t);
+offerCards(p,fee>0?["angel","discount"]:[],t.name+" 통행료 "+money(fee),k=>{let charge=fee;if(k&&consume(p,k))charge=k==="angel"?0:Math.ceil(fee/2);t.rentEffect=1;let alive=pay(p,charge,owner);log(p.name+" → "+owner.name+" 통행료 "+money(charge)+(k?" · "+CARDS[k].name:""));say(t.name+" 통행료 "+money(charge));draw();let token=epoch;setTimeout(()=>{if(token!==epoch)return;if(!alive){finish(false);return}takeoverOffer(p,t,owner,extra)},p.ai?pace(1100):700)},"그대로 지불 · "+money(fee))}
+return}
+if(t.type==="event"){drawGolden(p,extra)}
+
 else if(t.type==="island"){p.island=2;log(p.name+" 무인도 2턴");finish(false)}
 else if(t.type==="festival"){let ts=own(p).filter(x=>!x.festival);if(!ts.length||p.cash<RULES.festivalFee){finish(extra);return}selectTile(p,ts,"올림픽 개최 도시 선택 · "+money(RULES.festivalFee),t=>{p.cash-=RULES.festivalFee;t.festival=true;log(t.name+" 올림픽 · 통행료 3배");finish(extra)},extra)}
 else if(t.type==="travel"){if(p.cash<RULES.travelFee){finish(extra);return}let ts=tiles.filter(purch);selectTile(p,ts,"여행할 도시 선택 · "+money(RULES.travelFee),t=>{p.cash-=RULES.travelFee;p.pos=t.i;log(p.name+" 세계여행 → "+t.name);draw();land(p,extra)},extra)}
 else if(t.type==="start"){let ts=own(p).filter(x=>x.type==="city"&&x.level<maxLevel(p,x,false)&&p.cash>=buildCost(x,x.level+1));if(!ts.length){finish(extra);return}selectTile(p,ts,"출발지 도착 · 건설할 도시 선택",x=>improve(p,x,extra,false),extra)}else finish(extra)}
 function selectTile(p,ts,msg,fn,extra){say(msg);if(p.ai){let token=epoch;let t=ts.find(t=>t.owner<0)||ts.find(t=>t.owner===p.id)||ts[0];setTimeout(()=>{if(token===epoch){log(p.name+" · "+t.name+" 선택");fn(t)}},pace(1200))}else{choice={ids:ts.map(t=>t.i),fn};draw();actions([["선택 취소",()=>finish(extra)]])}}
-function start(){epoch++;choice=null;cardContext=null;hideReveal();$("choiceModal").classList.remove("open");$("infoModal").classList.remove("open");let n=+$("count").value;S={players:Array.from({length:n+1},(_,i)=>({id:i,name:i?"AI "+i:"나",ai:i>0,cash:RULES.startingCash,pos:0,laps:0,island:0,dead:false,cards:{}})),turn:0,round:1,doubles:0,over:false,monopoly:$("monopoly").checked,log:[]};tiles.forEach(t=>{t.owner=-1;t.level=0;t.festival=false});$("setup").classList.remove("open");$("dice").classList.remove("rolling");die("d1",1);die("d2",1);log("새 게임 시작");turn()}
+
+const DECK=[
+{cat:0,id:"lottery",name:"복권 당첨",desc:"200만 획득",cash:200,w:3},
+{cat:0,id:"nobel",name:"노벨평화상",desc:"300만 획득",cash:300,w:1},
+{cat:0,id:"scholar",name:"장학금",desc:"100만 획득",cash:100,w:5},
+{cat:0,id:"insurance",name:"보험금",desc:"150만 획득",cash:150,w:4},
+{cat:0,id:"pension",name:"연금 혜택",desc:"50만 획득",cash:50,w:5},
+{cat:0,id:"birthday",name:"생일 축하",desc:"상대마다 50만 수령",w:3},
+{cat:0,id:"develop",name:"부동산 개발",desc:"내 도시 유료 건설",w:3},
+{cat:0,id:"festival",name:"올림픽 개최",desc:"내 도시 무료 개최",w:2},
+{cat:1,id:"hospital",name:"병원비",desc:"50만 지출",cash:-50,w:5},
+{cat:1,id:"traffic",name:"교통위반",desc:"30만 지출",cash:-30,w:5},
+{cat:1,id:"study",name:"해외 유학",desc:"100만 지출",cash:-100,w:4},
+{cat:1,id:"repair",name:"건물 수리비",desc:"건물 투자액 5% 지출",w:3},
+{cat:1,id:"tax",name:"종합소득세",desc:"부동산 투자액 10% 지출",w:3},
+{cat:1,id:"halfSale",name:"반액대매출",desc:"가장 비싼 비랜드마크 강제 매각",w:1},
+{cat:1,id:"donate",name:"도시 기부",desc:"내 도시 하나를 상대에게 양도",w:1},
+{cat:2,id:"start",name:"고속도로",desc:"출발지 이동 및 월급",w:4},
+{cat:2,id:"travel",name:"세계여행 초대권",desc:"세계여행 칸 이동, 여행비 면제",w:4},
+{cat:2,id:"world",name:"세계일주",desc:"한 바퀴 돌고 월급 수령",w:3},
+{cat:2,id:"island",name:"무인도행",desc:"월급 없이 무인도 이동",w:3},
+{cat:2,id:"back2",name:"이사",desc:"뒤로 2칸 이동",w:4},
+{cat:2,id:"back3",name:"길을 잃음",desc:"뒤로 3칸 이동",w:4},
+{cat:2,id:"tour",name:"관광여행",desc:"무작위 관광지로 이동",w:4},
+{cat:2,id:"visitFestival",name:"올림픽 관광",desc:"올림픽 도시로 이동",w:2},
+{cat:3,id:"quake",name:"지진",desc:"상대 건물 1단계 파괴",w:4},
+{cat:3,id:"disaster",name:"재앙",desc:"동일 색상 상대 건물 1단계씩 파괴",w:1},
+{cat:3,id:"blackout",name:"정전",desc:"상대 도시 다음 통행료 면제",w:4},
+{cat:3,id:"rain",name:"폭우",desc:"상대 도시 다음 통행료 반값",w:4},
+{cat:3,id:"forceSale",name:"강제 매각",desc:"상대 비랜드마크 도시 반값 매각",w:2},
+{cat:3,id:"swap",name:"도시 체인지",desc:"내 도시와 상대 도시 교환",w:2},
+{cat:3,id:"sendIsland",name:"무인도 보내기",desc:"상대 무인도 이동",w:3},
+...Object.keys(CARDS).map(k=>({cat:4,id:k,name:CARDS[k].name,desc:CARDS[k].desc,key:k,w:k==="angel"?1:k==="escape"?4:3}))
+];
+const CATEGORY_WEIGHTS=[25,20,25,15,15];
+function weighted(list,weights){let r=Math.random()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<list.length;i++){r-=weights[i];if(r<0)return list[i]}return list.at(-1)}
+function drawGolden(p,ex){let cat=weighted([0,1,2,3,4],CATEGORY_WEIGHTS),list=DECK.filter(c=>c.cat===cat),c=weighted(list,list.map(c=>c.w));say(p.name+" 황금열쇠");reveal(c.name+" · "+c.desc);draw();let run=()=>{hideReveal();resolveGolden(p,c,ex)};if(p.ai){let token=epoch;setTimeout(()=>{if(token===epoch)run()},pace(2200))}else actions([["황금열쇠 확인",run,true]])}
+const cardDone=(p,ex,msg)=>{if(msg){say(msg);log(msg)}finish(ex&&!p.dead)};
+function pickCardTile(p,list,msg,fn,ex){if(!list.length){cardDone(p,ex,"적용할 도시가 없습니다.");return}if(p.ai){let token=epoch,t=list.slice().sort((a,b)=>invested(b)-invested(a))[0];say(msg);setTimeout(()=>{if(token===epoch)fn(t)},pace(1000))}else selectTile(p,list,msg,fn,ex)}
+function pickPerson(p,list,msg,fn,ex){if(!list.length){cardDone(p,ex,"대상 없음");return}let opts=list.map((q,i)=>[q.name,()=>fn(q),true,i===0]);opts.push(["취소",()=>cardDone(p,ex,"카드 사용 취소"),false,false]);prompt(p,msg,opts,ex)}
+function giveCard(p,k,ex){let total=Object.values(p.cards).reduce((a,b)=>a+b,0);let done=()=>cardDone(p,ex,CARDS[k].name+" 보관 완료");if(total<2){p.cards[k]=countCard(p,k)+1;done();return}
+let opts=Object.keys(CARDS).filter(x=>countCard(p,x)).map((old,i)=>[CARDS[old].name+" 버리고 교체",()=>{p.cards[old]--;p.cards[k]=countCard(p,k)+1;done()},true,i===0&&old!==k]);opts.push(["새 카드 버리기",()=>cardDone(p,ex,"새 카드 버림"),false,false]);prompt(p,"보관함 가득 참 · 카드 교체",opts,ex)}
+function defend(p,victim,name,apply,ex){let keys=["shield","angel"].filter(k=>countCard(victim,k));if(!keys.length){apply();return}let opts=keys.map((k,i)=>[CARDS[k].name+" 사용",()=>{consume(victim,k);cardDone(p,ex,victim.name+" 공격 방어 성공")},true,i===0]);opts.push(["방어하지 않기",apply,false,false]);prompt(victim,name+" · "+victim.name+" 방어 기회",opts,ex)}
+async function cardMove(p,distance,ex,resolve=true){let token=epoch,dir=Math.sign(distance);for(let i=0;i<Math.abs(distance);i++){p.pos=(p.pos+dir+32)%32;if(dir>0&&p.pos===0){p.cash+=RULES.salary;p.laps++;log(p.name+" 월급 "+money(RULES.salary))}draw();await wait(p.ai?pace(110):65);if(token!==epoch)return}if(resolve)land(p,ex);else cardDone(p,ex,"세계일주 완료")}
+function moveTo(p,i,ex){cardMove(p,(i-p.pos+32)%32,ex)}
+function resolveGolden(p,c,ex){
+let others=S.players.filter(q=>!q.dead&&q!==p),mine=own(p),enemy=tiles.filter(t=>t.owner>=0&&t.owner!==p.id),safe=enemy.filter(t=>t.level<4),nonLM=mine.filter(t=>t.level<4);
+let done=msg=>cardDone(p,ex,msg),charge=n=>{pay(p,n);done(c.name+" · -"+money(n))},target=(list,fn)=>pickCardTile(p,list,c.name+" 대상 도시 선택",fn,ex);
+let attack=(t,fn)=>defend(p,S.players[t.owner],c.name,()=>{fn();done(c.name+" · "+t.name)},ex);
+if(c.key){giveCard(p,c.key,ex);return}
+if(typeof c.cash==="number"){if(c.cash>0){p.cash+=c.cash;done(c.name+" · +"+money(c.cash))}else charge(-c.cash);return}
+switch(c.id){
+case "birthday":others.forEach(q=>pay(q,50,p));done("생일 축하금 수령");break;
+case "develop":target(mine.filter(t=>t.type==="city"&&t.level<maxLevel(p,t,false)),t=>improve(p,t,ex,false));break;
+case "festival":target(mine.filter(t=>!t.festival),t=>{t.festival=true;done(t.name+" 무료 올림픽 개최")});break;
+case "repair":charge(Math.ceil(mine.reduce((s,t)=>s+invested(t)-t.price,0)*.05));break;
+case "tax":charge(Math.ceil(mine.reduce((s,t)=>s+invested(t),0)*.1));break;
+case "halfSale":if(!nonLM.length){done("매각 대상 없음");break}sell(p,nonLM.slice().sort((a,b)=>invested(b)-invested(a))[0]);done("반액대매출 완료");break;
+case "donate":target(nonLM,t=>pickPerson(p,others,"기부할 상대 선택",q=>{t.owner=q.id;t.festival=false;t.rentEffect=1;done(t.name+" → "+q.name+" 기부")},ex));break;
+case "start":moveTo(p,0,ex);break;
+case "travel":p.pos=24;draw();pickCardTile(p,tiles.filter(purch),"무료 세계여행 · 목적지 선택",t=>{p.pos=t.i;draw();land(p,ex)},ex);break;
+case "world":cardMove(p,32,ex,false);break;
+case "island":p.pos=8;p.island=2;cardDone(p,false,"무인도행 · 2턴 대기");break;
+case "back2":cardMove(p,-2,ex);break;
+case "back3":cardMove(p,-3,ex);break;
+case "tour":moveTo(p,tour[Math.floor(Math.random()*tour.length)],ex);break;
+case "visitFestival":{let ts=tiles.filter(t=>t.festival);if(!ts.length){done("올림픽 개최 도시 없음");break}moveTo(p,ts[Math.floor(Math.random()*ts.length)].i,ex);break}
+case "quake":target(safe.filter(t=>t.level>0),t=>attack(t,()=>{t.level--}));break;
+case "disaster":target(safe.filter(t=>t.type==="city"&&t.level>0),t=>attack(t,()=>{groupTiles(t).filter(x=>x.owner===t.owner&&x.level>0&&x.level<4).forEach(x=>x.level--)}));break;
+case "blackout":target(enemy,t=>attack(t,()=>{t.rentEffect=0}));break;
+case "rain":target(enemy,t=>attack(t,()=>{t.rentEffect=Math.min(t.rentEffect,.5)}));break;
+case "forceSale":target(safe,t=>attack(t,()=>sell(S.players[t.owner],t)));break;
+case "swap":if(!nonLM.length||!safe.length){done("교환할 도시 없음");break}target(nonLM,a=>pickCardTile(p,safe,"교환할 상대 도시 선택",b=>attack(b,()=>{let id=b.owner;b.owner=p.id;a.owner=id;a.festival=b.festival=false;a.rentEffect=b.rentEffect=1}),ex));break;
+case "sendIsland":pickPerson(p,others,"무인도로 보낼 상대 선택",q=>defend(p,q,c.name,()=>{q.pos=8;q.island=2;done(q.name+" 무인도 이동")},ex),ex);break;
+default:done("효과 없음")
+}}
+
+function start(){epoch++;choice=null;cardContext=null;hideReveal();$("choiceModal").classList.remove("open");$("infoModal").classList.remove("open");let n=+$("count").value;S={players:Array.from({length:n+1},(_,i)=>({id:i,name:i?"AI "+i:"나",ai:i>0,cash:RULES.startingCash,pos:0,laps:0,island:0,dead:false,cards:{}})),turn:0,round:1,doubles:0,over:false,monopoly:$("monopoly").checked,log:[]};tiles.forEach(t=>{t.owner=-1;t.level=0;t.festival=false;t.rentEffect=1});$("setup").classList.remove("open");$("dice").classList.remove("rolling");die("d1",1);die("d2",1);log("새 게임 시작");turn()}
 $("new").onclick=()=>$("setup").classList.add("open");$("start").onclick=start;start();
 </script></body></html>
