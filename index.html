@@ -24,7 +24,8 @@ const invested=t=>t.price+Array.from({length:t.level},(_,i)=>buildCost(t,i+1)).r
 const groupTiles=t=>tiles.filter(x=>x.type==="city"&&x.group===t.group);
 const monopoly=t=>t.type==="city"&&t.owner>=0&&groupTiles(t).every(x=>x.owner===t.owner);
 const rent=t=>Math.round(t.rents[t.level]*(monopoly(t)?2:1)*(t.festival?RULES.festivalMultiplier:1));
-const maxLevel=(p,t,allowLandmark=true)=>t.type==="tour"?0:(allowLandmark&&t.level===3&&p.laps>=3?4:Math.min(3,p.laps+1));
+// First lap: land only. After first lap: build up to hotel in one visit. Landmark requires revisiting an already completed hotel.
+const maxLevel=(p,t,allowLandmark=true)=>t.type==="tour"||p.laps===0?0:(allowLandmark&&t.level===3?4:3);
 function log(msg){S.log.unshift(msg);S.log=S.log.slice(0,80);$("log").replaceChildren(...S.log.map(s=>{let d=document.createElement("div");d.textContent=s;return d}))}
 function pos(i){let s=Math.floor(i/8),j=i%8;return s===0?[9,9-j]:s===1?[9-j,1]:s===2?[1,1+j]:[1+j,9]}
 function draw(){document.querySelectorAll(".tile").forEach(x=>x.remove());for(let t of tiles){let d=document.createElement("div"),[r,c]=pos(t.i);d.className="tile "+(t.i%8===0?"corner ":purch(t)?"":"event ")+(choice&&choice.ids.includes(t.i)?"pick":"");d.style.gridRow=r;d.style.gridColumn=c;if(purch(t)){d.style.setProperty("--group",t.type==="tour"?"#d3ab55":groups[t.group]);d.innerHTML='<div class="strip"></div><b>'+t.name+'</b><div class="build">'+(t.owner>=0?icons[t.level]||"•":"")+'</div><span class="price">'+money(t.owner>=0?rent(t):t.price)+'</span>';if(t.owner>=0)d.style.borderColor=colors[t.owner]}else d.innerHTML="<b>"+t.name+"</b><div class='build'>"+({start:"↻",event:"?",island:"⌛",festival:"✦",travel:"✈"}[t.type])+"</div>";
