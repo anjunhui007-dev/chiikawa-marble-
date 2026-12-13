@@ -173,6 +173,7 @@ buy.onclick=()=>{if(buy.disabled)return;close();commitBuild([...selected],discou
 function acquire(p,t,extra){p.cash-=t.price;t.owner=p.id;t.level=0;t.buildings=0;log(p.name+" · "+t.name+" 토지 매입 · "+money(t.price));improve(p,t,extra)}
 function takeoverOffer(p,t,owner,extra){
 if(t.type==="tour"||t.level===4){say(t.name+" · 인수 불가");finish(extra);return}
+if(S.round<3){log(p.name+" · "+t.name+" 인수 불가 (3라운드부터 가능)");finish(extra);return}
 let full=Math.ceil(invested(t)*RULES.takeoverMultiplier),opts=[],bestCost=Infinity;
 for(let use of [false,true]){if(use&&!countCard(p,"takeover"))continue;let cost=use?Math.ceil(full/2):full;if(cost>p.cash)continue;
 bestCost=cost;
