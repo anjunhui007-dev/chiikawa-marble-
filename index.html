@@ -158,10 +158,18 @@ function die(id,n){let d=$(id);d.classList.toggle("one",n===1);d.innerHTML=Array
 function rollNum(){return 1+Math.floor(Math.random()*6)}
 function sell(p,t){let value=Math.floor(invested(t)*.5);p.cash+=value;queueTransfer(null,p,value,t.name+" 매각","은행 매각 대금");t.owner=-1;t.level=0;t.buildings=0;t.festival=0;t.rentEffect=1;t.ownRevisits=0;log(p.name+" · "+t.name+" 매각 "+money(value))}
 function pay(p,amt,to,reason,done,detail=""){
-function settle(){let paid=Math.min(p.cash,amt);p.cash-=paid;if(to)to.cash+=paid;let alive=paid>=amt;queueTransfer(p,to||null,paid,reason,alive?detail:"미납 "+money(amt-paid)+" · 파산");if(!alive){p.dead=true;own(p).forEach(t=>{t.owner=-1;t.level=0;t.buildings=0;t.festival=0;t.rentEffect=1;t.ownRevisits=0});log(p.name+" 파산!")}done(alive,paid)}
-function choose(){if(p.cash>=amt||!own(p).length){settle();return}if(p.ai){while(p.cash<amt&&own(p).length)sell(p,own(p).sort((a,b)=>invested(b)-invested(a))[0]);settle();return}
+let initialCash=p.cash,raised=0,sold=0,settled=false;
+function liquidate(t){let before=p.cash;sell(p,t);raised+=p.cash-before;sold++;draw()}
+function settle(){if(settled)return;if(p.cash<amt&&own(p).length){choose();return}settled=true;
+let paid=Math.min(p.cash,amt);p.cash-=paid;if(to)to.cash+=paid;let alive=paid>=amt;
+if(sold)log(p.name+" · "+sold+"개 부동산 매각 합계 "+money(raised)+" · 기존 현금 "+money(initialCash));
+let settlement=(sold?"매각 "+money(raised)+" 포함 · ":"")+(alive?detail||"전액 지급":"청구 "+money(amt)+" / 미납 "+money(amt-paid)+" · 파산");
+queueTransfer(p,to||null,paid,reason,settlement);
+if(!alive){p.dead=true;log(p.name+" · "+money(paid)+" 지급 후 파산 · 잔여 부동산 0개 · 미납 "+money(amt-paid))}
+draw();done(alive,paid)}
+function choose(){if(p.cash>=amt||!own(p).length){settle();return}if(p.ai){let t=own(p).sort((a,b)=>invested(b)-invested(a))[0];say(p.name+" 현금 부족 · "+t.name+" 매각 중");liquidate(t);gameTimeout(choose,850);return}
 actions();draw();say("현금 부족 · 매각할 부동산 선택");$("choiceTitle").textContent=reason+" · 부동산 매각";$("choiceSummary").textContent="필요 "+money(amt)+" / 현금 "+money(p.cash)+" / 부족 "+money(amt-p.cash);let box=$("choiceActions");box.replaceChildren();let note=document.createElement("div");note.className="hint saleWarning";note.textContent="직접 매각할 부동산을 선택하세요. 매각가는 투자액의 50%입니다.";box.append(note);
-for(let t of own(p)){let btn=document.createElement("button");btn.className="saleOption";btn.textContent=t.name+" · "+money(Math.floor(invested(t)*.5))+" 확보";let sub=document.createElement("small");sub.textContent=(t.type==="tour"?"관광지":buildingName(t))+" / 매각 후 현금 "+money(p.cash+Math.floor(invested(t)*.5));btn.append(sub);btn.onclick=()=>{$("choiceModal").classList.remove("open");box.replaceChildren();sell(p,t);playTransfers(choose)};box.append(btn)}$("choiceModal").classList.add("open")}
+for(let t of own(p)){let btn=document.createElement("button");btn.className="saleOption";btn.textContent=t.name+" · "+money(Math.floor(invested(t)*.5))+" 확보";let sub=document.createElement("small");sub.textContent=(t.type==="tour"?"관광지":buildingName(t))+" / 매각 후 현금 "+money(p.cash+Math.floor(invested(t)*.5));btn.append(sub);btn.onclick=()=>{$("choiceModal").classList.remove("open");box.replaceChildren();liquidate(t);playTransfers(choose)};box.append(btn)}$("choiceModal").classList.add("open")}
 choose()
 }
 function winner(){let alive=S.players.filter(p=>!p.dead);if(alive.length===1)return [alive[0],"파산 승리"];if(!S.monopoly)return null;for(let p of alive){let prop=own(p);if(tour.every(i=>tiles[i].owner===p.id))return [p,"관광지 독점"];if([0,1,2,3].some(s=>tiles.filter(t=>purch(t)&&Math.floor(t.i/8)===s).every(t=>t.owner===p.id)))return [p,"라인 독점"];if(groups.filter((_,g)=>{let ts=tiles.filter(t=>t.type==="city"&&t.group===g);return ts.length&&ts.every(t=>t.owner===p.id)}).length>=3)return [p,"트리플 독점"]}return null}
@@ -203,7 +211,7 @@ let t=tiles[p.pos];if(purch(t))p.visits[t.i]=visitsTo(p,t)+1;say(t.name+" 도착
 if(purch(t)){if(t.owner===-1){if(p.cash<t.price){finish(extra);return}prompt(p,t.name+" 매입?",[["매입 · "+money(t.price),()=>acquire(p,t,extra),true,p.cash-t.price>=100],["지나가기",()=>finish(extra),false,false]],extra)}
 else if(t.owner===p.id){if(t.type==="city"&&t.buildings>0){t.ownRevisits++;log(p.name+" · "+t.name+" 재방문 강화 ×"+revisitMultiplier(t)+" · 통행료 "+money(rent(t)));draw()}improve(p,t,extra)}
 else{let owner=S.players[t.owner],fee=rent(t);
-offerCards(p,fee>0?["angel","discount"]:[],t.name+" 통행료 "+money(fee),k=>{let charge=fee;if(k&&consume(p,k))charge=k==="angel"?0:Math.ceil(fee/2);t.rentEffect=1;pay(p,charge,owner,t.name+" 통행료",(alive,paid)=>{log(p.name+" → "+owner.name+" · "+t.name+" 통행료 "+money(paid)+(k?" · "+CARDS[k].name:""));say(t.name+" 통행료 "+money(paid));playTransfers(()=>{if(!alive){finish(false);return}takeoverOffer(p,t,owner,extra)})},k?CARDS[k].name:"")},"그대로 지불 · "+money(fee))}
+offerCards(p,fee>0?["angel","discount"]:[],t.name+" 통행료 "+money(fee),k=>{let charge=fee;if(k&&consume(p,k))charge=k==="angel"?0:Math.ceil(fee/2);t.rentEffect=1;pay(p,charge,owner,t.name+" 통행료",(alive,paid)=>{log(p.name+" → "+owner.name+" · "+t.name+" 통행료 "+money(paid)+(k?" · "+CARDS[k].name:""));say(t.name+" 통행료 "+money(paid)+(alive?"":" · "+p.name+" 파산 / 미납 "+money(charge-paid)));playTransfers(()=>{if(!alive){finish(false);return}takeoverOffer(p,t,owner,extra)})},k?CARDS[k].name:"")},"그대로 지불 · "+money(fee))}
 return}
 if(t.type==="event"){drawGolden(p,extra)}
 
