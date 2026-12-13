@@ -129,11 +129,12 @@ if(best)best[3]=true;opts.push(["건설하지 않기",()=>finish(extra),false,fa
 function acquire(p,t,extra){p.cash-=t.price;t.owner=p.id;t.level=0;log(p.name+" "+t.name+" 매입 "+money(t.price));improve(p,t,extra)}
 function takeoverOffer(p,t,owner,extra){
 if(t.level===4){finish(extra);return}
-let full=Math.ceil(invested(t)*RULES.takeoverMultiplier),opts=[];
+let full=Math.ceil(invested(t)*RULES.takeoverMultiplier),opts=[],bestCost=Infinity;
 for(let use of [false,true]){if(use&&!countCard(p,"takeover"))continue;let cost=use?Math.ceil(full/2):full;if(cost>p.cash)continue;
+bestCost=cost;
 opts.push(["인수 · "+money(cost)+(use?" (할인권)":""),()=>{if(use)consume(p,"takeover");p.cash-=cost;owner.cash+=cost;t.owner=p.id;t.festival=false;t.rentEffect=1;log(p.name+" "+t.name+" 인수");improve(p,t,extra,false)},true,false])}
 if(!opts.length){finish(extra);return}
-let best=opts.at(-1);let bestCost=Number(best[0].match(/([\\d,]+)만/)[1].replaceAll(",",""));best[3]=p.cash-bestCost>=200&&t.type==="city"&&groupTiles(t).some(x=>x.owner===p.id);
+let best=opts.at(-1);best[3]=p.cash-bestCost>=200&&t.type==="city"&&groupTiles(t).some(x=>x.owner===p.id);
 opts.push(["인수 안 함",()=>finish(extra),false,false]);prompt(p,t.name+" 인수 가능",opts,extra)
 }
 function land(p,extra){
