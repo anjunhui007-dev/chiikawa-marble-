@@ -129,7 +129,7 @@ const revisitMultiplier=t=>t.ownRevisits>0?1.5*2**(t.ownRevisits-1):1;
 const rent=t=>Math.round(baseRent(t)*(monopoly(t)?2:1)*olympicMultiplier(t)*revisitMultiplier(t)*t.rentEffect);
 // Construction unlocks per player and per city, based on actual landings, not laps.
 const visitsTo=(p,t)=>p.visits[t.i]||0;
-const maxLevel=(p,t,allowLandmark=true,afterTakeover=false)=>t.type==="tour"?0:afterTakeover?3:visitsTo(p,t)<2?0:(allowLandmark&&t.owner===p.id&&t.buildings===7&&t.level!==4?4:3);
+const maxLevel=(p,t,allowLandmark=true,afterTakeover=false)=>t.type==="tour"?0:afterTakeover?3:(visitsTo(p,t)<2&&p.laps<2)?0:(allowLandmark&&t.owner===p.id&&t.buildings===7&&t.level!==4?4:3);
 let recentResults=[];
 function log(msg){$("eventLine").textContent=msg;if(!/주사위|월급|출발 보너스|선택$|새 게임|더블/.test(msg)){recentResults.push(msg);if(recentResults.length>8)recentResults.shift();renderResults()}}
 function renderResults(){let box=$("turnResults");box.replaceChildren();for(let msg of recentResults){let el=document.createElement("div");el.textContent=msg;box.append(el)}}
